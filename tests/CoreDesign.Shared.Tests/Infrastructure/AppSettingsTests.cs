@@ -187,6 +187,66 @@ public class AppSettingsTests
     }
 
     [Fact]
+    public void ConfigurationOverload_LoadsLikeTheBuilderOverload()
+    {
+        // The named file sets Key; the command line overrides it, as with the builder overload.
+        WriteSettings("PARTS", "parts");
+        WriteSettings("PARTSCLI", "from-json", "AppSettingsTest:PartsCli");
+
+        var builder = CreateBuilder("PARTS", "--AppSettingsTest:PartsCli=cli");
+        builder.Configuration.AddAppSettings(builder.Environment, builder.Services);
+
+        Assert.Equal("parts", builder.Configuration[Key]);
+
+        var cliBuilder = CreateBuilder("PARTSCLI", "--AppSettingsTest:PartsCli=cli");
+        cliBuilder.Configuration.AddAppSettings(cliBuilder.Environment, cliBuilder.Services);
+
+        Assert.Equal("cli", cliBuilder.Configuration["AppSettingsTest:PartsCli"]);
+    }
+
+    [Fact]
+    public void ConfigurationOverload_HonoursSettingsName()
+    {
+        WriteSettings("PARTSNAMED", "parts-named");
+
+        var builder = CreateBuilder("Development");
+        builder.Configuration.AddAppSettings(builder.Environment, builder.Services, o => o.SettingsName = "PARTSNAMED");
+
+        Assert.Equal("parts-named", builder.Configuration[Key]);
+        Assert.Equal("Development", builder.Environment.EnvironmentName);
+    }
+
+    [Fact]
+    public async Task ConfigurationOverload_LogsLoadedFile()
+    {
+        WriteSettings("PARTSLOGGED", "logged");
+        var logs = new ListLoggerProvider();
+
+        var builder = CreateBuilder("PARTSLOGGED");
+        builder.Logging.ClearProviders();
+        builder.Logging.AddProvider(logs);
+        builder.Configuration.AddAppSettings(builder.Environment, builder.Services);
+
+        using var host = builder.Build();
+        await host.StartAsync();
+        await host.StopAsync();
+
+        Assert.Contains(logs.Messages, m => m == "Loaded appsettings.PARTSLOGGED.json");
+    }
+
+    [Fact]
+    public void AspireOverload_IsObsolete_AndPointsToTheReplacement()
+    {
+        var aspireOverload = typeof(Configuration).GetMethods()
+            .Single(m => m.Name == nameof(Configuration.AddAppSettings)
+                         && m.GetParameters()[0].ParameterType.Name == "IDistributedApplicationBuilder");
+
+        var obsolete = Assert.Single(aspireOverload.GetCustomAttributes(typeof(ObsoleteAttribute), false).Cast<ObsoleteAttribute>());
+        Assert.Contains("builder.Configuration.AddAppSettings(builder.Environment, builder.Services)", obsolete.Message);
+        Assert.False(obsolete.IsError);
+    }
+
+    [Fact]
     public void FindSettingsInsertIndex_PlacesAfterHostSettings_BeforeOverrides()
     {
         var sources = new List<IConfigurationSource>

@@ -1,0 +1,117 @@
+{
+  // Every dependency of every project under src, and why it is there. CoreDesign.Dependencies.Tests fails
+  // when a project file and this list disagree, so adding a dependency is a reviewed decision made in the
+  // same pull request. Rules: CoreDesign-Dependency-Proposal.md, section 3.
+  //
+  // Keys are kind:Name. package = NuGet package, project = another CoreDesign package, framework = shared
+  // framework, analyzer = source generator built into the package (not something users install).
+  //
+  // maxTransitivePackages is the number of NuGet packages a project restores when it references the
+  // package. The test fails when the count goes up, and also when it goes down, so the ceiling stays
+  // exact and every change to it is visible in review.
+
+  "projects": {
+    "CoreDesign.Data": {
+      "maxTransitivePackages": 8,
+      "dependencies": {
+        "package:Microsoft.EntityFrameworkCore": "BaseEntity, CoreDesignDbContext, repositories, AuditInterceptor",
+        "package:Microsoft.EntityFrameworkCore.Relational": "MigrationWorker: migrations and ExecuteDelete for PurgeBeforeSeed",
+        "package:Ulid": "BaseEntity.Id"
+      }
+    },
+
+    "CoreDesign.ExceptionHandling": {
+      "maxTransitivePackages": 0,
+      "dependencies": {
+        "framework:Microsoft.AspNetCore.App": "IExceptionHandler and ProblemDetails",
+        "analyzer:CoreDesign.ExceptionHandling.Generators": "[ProblemMapping] source generator, packed inside the package"
+      }
+    },
+
+    "CoreDesign.ExceptionHandling.Generators": {
+      "maxTransitivePackages": null,
+      "dependencies": {
+        "package:Microsoft.CodeAnalysis.CSharp": "Roslyn APIs for the generator; PrivateAssets, never reaches apps"
+      }
+    },
+
+    "CoreDesign.Identity.Client": {
+      "maxTransitivePackages": 34,
+      "dependencies": {
+        "package:Microsoft.AspNetCore.Authentication.JwtBearer": "JWT bearer validation",
+        "package:Microsoft.AspNetCore.OpenApi": "BearerSecurityTransformer only (bearer scheme in OpenAPI documents). Review: not every user publishes OpenAPI",
+        "package:Microsoft.Extensions.Http": "Named HttpClient for local token injection",
+        "package:Microsoft.OpenApi": "Pins 3.x, which Microsoft.AspNetCore.OpenApi 11 requires"
+      }
+    },
+
+    "CoreDesign.Identity.Server": {
+      "maxTransitivePackages": 6,
+      "dependencies": {
+        "framework:Microsoft.AspNetCore.App": "OIDC endpoints",
+        "package:System.IdentityModel.Tokens.Jwt": "Issues and signs tokens"
+      }
+    },
+
+    "CoreDesign.Logging": {
+      "maxTransitivePackages": 64,
+      "dependencies": {
+        "project:CoreDesign.Shared": "Convenience only: brings Union<...> and the result records. Logging's code does not use it. Removed in 12.0 (target: 0 transitive packages)",
+        "analyzer:CoreDesign.Logging.Generators": "[LoggingDecorator] source generator, packed inside the package"
+      }
+    },
+
+    "CoreDesign.Logging.Generators": {
+      "maxTransitivePackages": null,
+      "dependencies": {
+        "package:Microsoft.CodeAnalysis.CSharp": "Roslyn APIs for the generator; PrivateAssets, never reaches apps"
+      }
+    },
+
+    "CoreDesign.SeedTool": {
+      "maxTransitivePackages": null,
+      "dependencies": {
+        "framework:Microsoft.AspNetCore.App": "Review: no code uses it. A .NET tool, so it never reaches apps",
+        "project:CoreDesign.Data": "Reads entities and seed files through CoreDesign.Data"
+      }
+    },
+
+    "CoreDesign.Shared": {
+      "maxTransitivePackages": 64,
+      "dependencies": {
+        "package:Aspire.Hosting.AppHost": "Obsolete AddAppSettings(IDistributedApplicationBuilder) only. Removed in 12.0 (target: 11 transitive packages)",
+        "package:MessagePack": "Security pin for the vulnerable copy Aspire brings in (GHSA-qhrr-8q5h-9q3h). Removed with Aspire in 12.0",
+        "package:Microsoft.Extensions.Configuration.CommandLine": "AddAppSettings places its files before command-line arguments",
+        "package:Microsoft.Extensions.Configuration.EnvironmentVariables": "AddAppSettings places its files before environment variables",
+        "package:Microsoft.Extensions.Configuration.Json": "AddAppSettings JSON sources",
+        "package:Microsoft.Extensions.DependencyInjection": "Service registration helpers",
+        "package:Microsoft.Extensions.Options.ConfigurationExtensions": "DatabaseOptions binding"
+      }
+    },
+
+    "CoreDesign.UserJourney": {
+      "maxTransitivePackages": 11,
+      "dependencies": {
+        "framework:Microsoft.AspNetCore.App": "Middleware and the browser events endpoint",
+        "package:OpenTelemetry.Extensions.Hosting": "Activity processor that tags traces with the user"
+      }
+    },
+
+    "CoreDesign.UserJourney.Blazor": {
+      "maxTransitivePackages": 11,
+      "dependencies": {
+        "framework:Microsoft.AspNetCore.App": "Blazor circuit handlers",
+        "project:CoreDesign.UserJourney": "Every Blazor user needs the core package"
+      }
+    }
+  },
+
+  // Versions that must not move without a deliberate decision. Matched by package name prefix, across
+  // src and tests.
+  "versionPolicies": {
+    "Microsoft.EntityFrameworkCore": {
+      "version": "10.",
+      "reason": "EF Core stays on 10.x until the Npgsql provider for EF Core 11 is stable; then all CoreDesign packages move together"
+    }
+  }
+}

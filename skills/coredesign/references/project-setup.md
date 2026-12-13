@@ -615,7 +615,8 @@ using Microsoft.Extensions.Configuration;
 using Projects;
 
 var builder = DistributedApplication.CreateBuilder(args);
-builder.AddAppSettings();
+// CoreDesign 11.1 and later. On 11.0.x use builder.AddAppSettings(), which is obsolete from 11.1.
+builder.Configuration.AddAppSettings(builder.Environment, builder.Services);
 
 var dbOptions = builder.Configuration.GetSection(nameof(DatabaseOptions)).Get<DatabaseOptions>()!;
 

@@ -4,7 +4,7 @@
 |---|---|
 | Scope | Every CoreDesign NuGet package; audit history for CoreDesign.Data |
 | Date | 2026-11-19 |
-| Status | Proposed, for review |
+| Status | Accepted. Decision 1 made (section 12). Non-breaking steps implemented for 10.x and 11.x (sections 11 and 12) |
 | Evidence | Measured on `main` at `6a56e80` and on trimmed copies built outside the repository (section 10) |
 
 ## 1. Summary
@@ -17,11 +17,19 @@ There is also a **release blocker**: EF Core 11.0.0 was added to CoreDesign.Data
 
 | Release | Changes | Breaking |
 |---|---|---|
-| **11.0.2** (now) | EF Core back to 10.0.15; Shared declares the two configuration packages it silently takes from Aspire; CI dependency checks so the graph cannot get worse | No |
+| **11.0.2** (now) | EF Core back to 10.0.15; Shared declares the two configuration packages it silently takes from Aspire; CI dependency checks so the graph cannot get worse. **Ships as part of 11.1.0**, because the click naming feature (#55) already added public API | No |
 | **11.1.0** | New `AddAppSettings` overload that needs no Aspire types; the Aspire overload marked `[Obsolete]`; central package management; a "Dependencies" section in every README; audit history in CoreDesign.Data (opt-in) | No |
 | **12.0.0** | Shared drops Aspire, EF Core and MessagePack; Logging drops its reference to Shared | Yes, announced in 11.1.0 |
 
-Section 9 lists the decisions needed, including whether to bring the 12.0.0 removals forward.
+Decision 1 was made on 2026-11-19: the **middle path, in both release lines** (section 12). Every version keeps the .NET major as its first number:
+
+| Version | Targets | Contents |
+|---|---|---|
+| **10.1.0** | .NET 10 | New `AddAppSettings` overload; Aspire overload `[Obsolete]` (kept for all of 10.x); EF Core and Ulid removed from Shared (announced exception); dependency tests |
+| **11.1.0** | .NET 11 | The same, plus the click naming feature and workbook fixes already on `main` |
+| **12.0.0** | .NET 12 | Shared drops Aspire and MessagePack; Logging drops Shared |
+
+10.x never goes past 10. Users on .NET 10 meet the 12.0 removals only when they move to .NET 12, and the obsolete warnings let them prepare long before.
 
 ## 2. Findings
 
@@ -82,16 +90,16 @@ Logging's runtime code and its source generator use nothing from Shared. The gen
 |---|---|---|
 | CoreDesign.Data | EF Core, Ulid | Right |
 | CoreDesign.ExceptionHandling | Its own source generator | Right |
-| CoreDesign.Identity.Client | JWT bearer, OpenAPI, HTTP client factory | Right |
+| CoreDesign.Identity.Client | JWT bearer, OpenAPI, HTTP client factory | Review: `Microsoft.AspNetCore.OpenApi` serves one class, `BearerSecurityTransformer`; apps that do not publish OpenAPI still restore it (34 packages in total) |
 | CoreDesign.Identity.Server | `System.IdentityModel.Tokens.Jwt` | Right |
 | CoreDesign.UserJourney | `OpenTelemetry.Extensions.Hosting` | Right |
 | CoreDesign.UserJourney.Blazor | CoreDesign.UserJourney | Right; every Blazor user needs the core package |
-| CoreDesign.SeedTool | CoreDesign.Data | Right; a .NET tool, so nothing flows to apps |
+| CoreDesign.SeedTool | CoreDesign.Data, ASP.NET Core framework | Right; a .NET tool, so nothing flows to apps. Its ASP.NET Core framework reference is unused and can go |
 | `@coredesign.dev/user-journey` (npm) | Nothing (React is an optional peer) | Right |
 | CoreDesign.Logging | **CoreDesign.Shared** | Convenience only (2.5) |
-| CoreDesign.Shared | **Aspire, EF Core, MessagePack**, configuration, DI, Ulid | Wrong (2.2) |
+| CoreDesign.Shared | **Aspire, EF Core, MessagePack, Ulid**, configuration, DI | Wrong (2.2). `Ulid` is also unused by Shared's code |
 
-Two of eleven packages need work. The problem is concentrated, which makes it fixable in one release cycle.
+Two of eleven packages need work, and Identity.Client deserves a review under rule 1. The problem is concentrated, which makes it fixable in one release cycle.
 
 ## 3. Rules for the ecosystem
 
@@ -147,7 +155,7 @@ No new package is needed. A dedicated `CoreDesign.Aspire.Hosting` package for on
 
 ```csharp
 [Obsolete("Use builder.Configuration.AddAppSettings(builder.Environment, builder.Services). " +
-          "This overload will be removed in CoreDesign 12, which removes the Aspire dependency from CoreDesign.Shared.")]
+          "This overload will be removed in CoreDesign 12.0 (the .NET 12 release), which removes the Aspire dependency from CoreDesign.Shared.")]
 ```
 
 The warning appears in every AppHost build, which announces the change to exactly the users it affects.
@@ -254,7 +262,7 @@ Created, updated, soft-deleted, restored and hard-deleted rows; hidden values; u
 
 ### 6.1 Direct dependency allowlist
 
-A test project, `tests/CoreDesign.Dependencies.Tests`, reads every packable `.csproj` under `src` and compares its `PackageReference` and `ProjectReference` items with `dependencies.allowed.json`:
+A test project, `tests/CoreDesign.Dependencies.Tests`, reads every `.csproj` under `src` and compares its package, project, framework and analyzer references with `dependencies.allowed.json` at the repository root, where each dependency carries the reason it exists:
 
 ```json
 {
@@ -294,7 +302,7 @@ With this many downloads, how the change is announced matters as much as the cha
 
 ## 9. Decisions needed
 
-1. **Timing of the removals.** Recommended: keep the versioning promise. Obsolete in 11.1.0, remove in 12.0.0. The alternative is a documented exception in 11.1.0 for the parts with no public API: dropping EF Core from Shared (nothing in Shared uses it) would break only projects using EF Core without declaring it. MessagePack cannot go before Aspire, because it patches Aspire's vulnerable copy. Aspire itself cannot go before 12.0 without removing a public method.
+1. **Timing of the removals.** *Decided: the middle path below, in 10.x and 11.x.* Originally recommended: keep the versioning promise. Obsolete in 11.1.0, remove in 12.0.0. The alternative is a documented exception in 11.1.0 for the parts with no public API: dropping EF Core from Shared (nothing in Shared uses it) would break only projects using EF Core without declaring it. MessagePack cannot go before Aspire, because it patches Aspire's vulnerable copy. Aspire itself cannot go before 12.0 without removing a public method.
 2. **Logging's reference to Shared.** Recommended: remove in 12.0 (section 4.3).
 3. **11.0.2 contents.** Recommended: the EF Core revert, the configuration package declarations and the CI checks, plus the workbook fixes from `user-journey-workbook-fix`. The click naming feature adds public API and goes to 11.1.0.
 4. **Audit history storage.** Recommended: one row per property (section 5.2). The alternative, one row per save with the changes as JSON, is more compact but harder to query in SQL and depends on provider JSON support.
@@ -314,3 +322,40 @@ With this many downloads, how the change is announced matters as much as the cha
 | Repository writes use change tracking | Source search of `CudRepository`: no `ExecuteUpdate` or `ExecuteDelete`; only `MigrationWorker` purge uses `ExecuteDelete` |
 
 None of the trimmed copies were made in the repository; the repository is unchanged by this proposal.
+
+## 11. Implementation status
+
+On branch `architecture-improvements`:
+
+| Item | Status |
+|---|---|
+| EF Core back to 10.0.15 in Data, Shared and the two test projects that use the in-memory provider | Done |
+| Shared declares `Microsoft.Extensions.Configuration.EnvironmentVariables` and `.CommandLine` | Done |
+| `AddAppSettings(this IConfigurationManager, IHostEnvironment, IServiceCollection, configure)` | Done, with tests for loading, settings name, command-line precedence and startup logging |
+| `[Obsolete]` on `AddAppSettings(this IDistributedApplicationBuilder)`, naming the replacement | Done, with a test that checks the message |
+| `dependencies.allowed.json` with a reason for every dependency | Done |
+| `tests/CoreDesign.Dependencies.Tests`: allowlist, version consistency, EF Core 10.x policy, transitive ceilings per package | Done. 23 tests, about 6 seconds with a warm NuGet cache. Verified to fail on the #52 EF Core bump and on an added package |
+| Docs: Shared README "Dependencies" section, user guide, skill references, release notes | Done |
+| Sample AppHost on the new overload | Waits for 11.1.0 on nuget.org, because Sample references published packages |
+| Central package management | Next |
+| "Dependencies" sections in the other package READMEs | Next |
+| Sample built against local packages in CI (6.3) | Needs a CI pipeline; the repository has none yet |
+| Audit history (section 5) | Separate branch |
+| 12.0 removals | With .NET 12 |
+
+Measured transitive ceilings today: Data 8, ExceptionHandling 0, Identity.Client 34, Identity.Server 6, Logging 69, Shared 69, UserJourney 11, UserJourney.Blazor 11.
+
+## 12. Decision: the middle path, in both release lines
+
+Made 2026-11-19.
+
+* **Removed now, in 10.1.0 and 11.1.0:** `Microsoft.EntityFrameworkCore` and `Ulid` from CoreDesign.Shared. Neither is used by Shared or exposed by any Shared API, so the only projects affected are those using EF Core or Ulid without referencing them. That is a deliberate, announced exception to "minor releases never break", stated in the release notes and the Shared README with the one-line fix.
+* **Kept, marked obsolete:** the Aspire `AddAppSettings` overload, and with it `Aspire.Hosting.AppHost` and the `MessagePack` pin. Removing a public method breaks callers, so it waits for 12.0.0. In 10.x it stays for the whole life of the line.
+* **Why both lines:** .NET 10 is the long-term support release, and many teams cannot move until their organisation does. 10.x has no later major version of its own, so without this, 10.x users would carry the full dependency graph for as long as they use it. The 10.x release notes open with a section for those teams: the line keeps getting fixes, security updates and the improvements .NET 10 allows, and everything in 10.1.0 is designed to make the later move to 11 smaller.
+
+| A project referencing | 10.0.1 | 10.1.0 | 11.0.1 | 11.1.0 | 12.0.0 (target) |
+|---|---|---|---|---|---|
+| CoreDesign.Shared | 78 packages | 73 | 69 | 64 | 11 |
+| CoreDesign.Logging | 79 | 74 | 69 | 64 | 0 |
+
+Branches: `architecture-improvements` (11.x, from `main`) and `architecture-improvements-10x` (10.x, from `release/10.x`, in the worktree `D:\repos\CoreDesign-10-architecture`). Both pass their full test suites, 374 tests each, including 23 dependency tests with each line's own allowlist and ceilings. The 10.x allowlist adds version policies that keep EF Core, ASP.NET Core and `Microsoft.Extensions` packages on 10.x.

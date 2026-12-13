@@ -77,7 +77,8 @@ public union CheckoutResult(Order, NotFoundMessage, BadRequestMessage, InvalidOp
 
 | Method | On | What it does |
 |---|---|---|
-| `AddAppSettings(configure?)` | `IHostApplicationBuilder`, `IDistributedApplicationBuilder` | Loads `appsettings.json` and `appsettings.{name}.json` from the app's output folder (use it in AppHost projects too) |
+| `AddAppSettings(environment, services, configure?)` | `IConfigurationManager` | The same, for Aspire AppHost projects: `builder.Configuration.AddAppSettings(builder.Environment, builder.Services)`. CoreDesign 11.1 and later; the `IDistributedApplicationBuilder` overload is obsolete and removed in 12.0 |
+| `AddAppSettings(configure?)` | `IHostApplicationBuilder` | Loads `appsettings.json` and `appsettings.{name}.json` from the app's output folder (use it in AppHost projects too) |
 | `AddDatabaseConfiguration()` | `IHostApplicationBuilder` | Binds the `DatabaseOptions` section |
 
 The settings file name is `AppSettingsOptions.SettingsName` if set, else the `AppSettings:Name` configuration value (for example `AppSettings__Name=LOCAL` in launchSettings.json), else the environment name. The named file is optional and the loaded file is logged at startup:

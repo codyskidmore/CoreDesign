@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="dependencies.allowed.json" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/CoreDesign.Data/CoreDesign.Data.csproj" />
     <Project Path="src/CoreDesign.SeedTool/CoreDesign.SeedTool.csproj" />
@@ -18,6 +21,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CoreDesign.Data.Tests/CoreDesign.Data.Tests.csproj" />
+    <Project Path="tests/CoreDesign.Dependencies.Tests/CoreDesign.Dependencies.Tests.csproj" />
     <Project Path="tests/CoreDesign.SeedTool.Tests/CoreDesign.SeedTool.Tests.csproj" />
     <Project Path="tests/CoreDesign.Logging.Tests/CoreDesign.Logging.Tests.csproj" />
     <Project Path="tests/CoreDesign.ExceptionHandling.Tests/CoreDesign.ExceptionHandling.Tests.csproj" />

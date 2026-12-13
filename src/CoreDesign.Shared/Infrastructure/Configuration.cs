@@ -26,13 +26,18 @@ public static class Configuration
     /// Loads <c>appsettings.json</c> and <c>appsettings.{name}.json</c> from the application's output
     /// folder, for Aspire AppHost projects. See the <see cref="IHostApplicationBuilder"/> overload.
     /// </summary>
+    [Obsolete(AspireOverloadObsoleteMessage)]
     public static IDistributedApplicationBuilder AddAppSettings(
         this IDistributedApplicationBuilder builder,
         Action<AppSettingsOptions>? configure = null)
     {
-        AddAppSettings(builder.Configuration, builder.Environment, builder.Services, configure);
+        builder.Configuration.AddAppSettings(builder.Environment, builder.Services, configure);
         return builder;
     }
+
+    internal const string AspireOverloadObsoleteMessage =
+        "Use builder.Configuration.AddAppSettings(builder.Environment, builder.Services) instead. " +
+        "This overload will be removed in CoreDesign 12.0 (the .NET 12 release), which removes the Aspire dependency from CoreDesign.Shared.";
 
     /// <summary>
     /// Loads <c>appsettings.json</c> and <c>appsettings.{name}.json</c> from the application's output
@@ -50,15 +55,28 @@ public static class Configuration
         this IHostApplicationBuilder builder,
         Action<AppSettingsOptions>? configure = null)
     {
-        AddAppSettings(builder.Configuration, builder.Environment, builder.Services, configure);
+        builder.Configuration.AddAppSettings(builder.Environment, builder.Services, configure);
         return builder;
     }
 
-    private static void AddAppSettings(
-        IConfigurationManager configuration,
+    /// <summary>
+    /// Loads <c>appsettings.json</c> and <c>appsettings.{name}.json</c> from the application's output
+    /// folder, for any host that exposes its configuration, environment and services. Use it in Aspire
+    /// AppHost projects: <c>builder.Configuration.AddAppSettings(builder.Environment, builder.Services)</c>.
+    /// </summary>
+    /// <remarks>
+    /// Behaves exactly like the <see cref="IHostApplicationBuilder"/> overload, which calls it. It takes
+    /// the three parts directly so CoreDesign.Shared needs no reference to any particular host's builder type.
+    /// </remarks>
+    /// <param name="configuration">The host's configuration, for example <c>builder.Configuration</c>.</param>
+    /// <param name="env">The host's environment, which supplies the default settings name.</param>
+    /// <param name="services">The host's services; the loaded file is logged at startup through a hosted service.</param>
+    /// <param name="configure">Optional settings, such as <see cref="AppSettingsOptions.SettingsName"/>.</param>
+    public static IConfigurationManager AddAppSettings(
+        this IConfigurationManager configuration,
         IHostEnvironment env,
         IServiceCollection services,
-        Action<AppSettingsOptions>? configure)
+        Action<AppSettingsOptions>? configure = null)
     {
         var options = new AppSettingsOptions();
         configure?.Invoke(options);
@@ -87,6 +105,7 @@ public static class Configuration
 
         services.AddSingleton(new AppSettingsLoadInfo(settingsFile, File.Exists(Path.Combine(baseDirectory, settingsFile)), baseDirectory));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, AppSettingsStartupLogger>());
+        return configuration;
     }
 
     private static JsonConfigurationSource JsonSource(IFileProvider provider, string path, bool optional, bool reloadOnChange) =>

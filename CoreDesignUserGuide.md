@@ -98,7 +98,8 @@ A record that holds the database connection settings read from configuration:
 |---|---|---|
 | `AddDatabaseConfiguration` | `IHostApplicationBuilder` | Binds the `DatabaseOptions` section from `appsettings.json` into the options system |
 | `AddAppSettings` | `IHostApplicationBuilder` | Loads `appsettings.json` and `appsettings.{name}.json` from the app's output folder (see below) |
-| `AddAppSettings` | `IDistributedApplicationBuilder` | Same as above, for use in Aspire AppHost projects |
+| `AddAppSettings(environment, services)` | `IConfigurationManager` | Same as above, for any host. In Aspire AppHost projects: `builder.Configuration.AddAppSettings(builder.Environment, builder.Services)` (11.1 and later) |
+| `AddAppSettings` | `IDistributedApplicationBuilder` | Obsolete from 11.1 and removed in 12.0, when CoreDesign.Shared drops its Aspire dependency. Use the `IConfigurationManager` overload |
 
 #### Error Result Records
 

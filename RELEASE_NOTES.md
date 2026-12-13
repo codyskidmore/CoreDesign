@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+This release adds public API, so it is 11.1.0. Nothing in it breaks existing code.
+
+### Dependencies: only what you use
+
+CoreDesign packages should bring only the dependencies their users need. Today CoreDesign.Shared does not: a project that references only CoreDesign.Logging (which references Shared) restores 69 NuGet packages, including Aspire's hosting stack, gRPC and EF Core, none of which Logging uses. This release starts fixing that without breaking anything; CoreDesign 12.0, the .NET 12 release, completes it.
+
+- **CoreDesign.Shared: `AddAppSettings` for any host.** A new overload on `IConfigurationManager` does what the builder overloads do, without needing a particular builder type. Aspire AppHost projects call `builder.Configuration.AddAppSettings(builder.Environment, builder.Services)`.
+- **CoreDesign.Shared: `AddAppSettings(this IDistributedApplicationBuilder)` is obsolete.** It still works, with a compiler warning that names the replacement. It is the only reason Shared references Aspire, and it is removed in CoreDesign 12.
+- **CoreDesign.Shared declares two packages it already used.** `Microsoft.Extensions.Configuration.EnvironmentVariables` and `.CommandLine` arrived only through Aspire; they are now explicit, so removing Aspire later cannot break `AddAppSettings`.
+- **CoreDesign.Shared no longer references `Microsoft.EntityFrameworkCore` or `Ulid`.** Shared never used either, and no Shared API exposes them, so your code does not change. One case needs a line in your project file: a project that uses EF Core or Ulid types **without referencing them**, and was getting them only through Shared, now fails to compile with CS0246. Add `Microsoft.EntityFrameworkCore` (10.x) or `Ulid` to that project. Projects that use CoreDesign.Data get both from it, as before. This is the one deliberate exception to "minor releases never break": it only affects references a project relied on without declaring, and it is announced here and in the Shared README. A project referencing Shared or Logging now restores 64 packages instead of 69.
+- **EF Core stays on 10.0.15.** A dependency update on the development branch had moved CoreDesign.Data and Shared to EF Core 11.0.0 while the PostgreSQL provider for EF Core 11 is still a release candidate. It was reverted before release; no published package was affected.
+- **Dependency checks in the test suite.** Every package's dependencies, the reason for each, and the number of packages it brings into a project are recorded in `dependencies.allowed.json`. A new test project fails when a project file and the list disagree, when two projects use different versions of a package, or when EF Core leaves 10.x without a deliberate decision.
+
+**Coming in CoreDesign 12.0 (the .NET 12 release):** CoreDesign.Shared drops `Aspire.Hosting.AppHost` and `MessagePack` (11 packages instead of 64), and CoreDesign.Logging stops referencing CoreDesign.Shared (no packages at all). If your project uses Aspire types, `Union<...>` or the result records, reference those packages directly now; then the upgrade needs no changes. The plan and its reasoning: [CoreDesign-Dependency-Proposal.md](CoreDesign-Dependency-Proposal.md).
+
 ### CoreDesign.UserJourney
 
 - **Workbook: API calls no longer show as page views in single-page apps.** The timeline and "Most viewed pages" counted every signed-in `GET /...` request as a page view. In a React, Angular or Vue app those requests are API calls. A new **Page views** picker defaults to **Auto**: an app that receives browser page events gets its page views from those events only, and other apps (Blazor, MVC, Razor Pages) count their GET requests as before. **GET requests and browser events** restores the previous behaviour.

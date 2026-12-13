@@ -1,17 +1,26 @@
 # CoreDesign.Shared
 
-Shared infrastructure, error result types, and utility extension methods for .NET projects. Intended to be referenced by both host/API projects and AppHost projects.
+Shared infrastructure, error result types, and utility extension methods for .NET projects: API projects, workers and Aspire AppHost projects.
 
 ## Requirements
 
 - .NET 11.0 (C# 15)
-- Microsoft.EntityFrameworkCore 10.x (moves to 11.x once the PostgreSQL provider for EF Core 11 is stable)
-- Microsoft.Extensions.Configuration.Json 11.x
-- Microsoft.Extensions.DependencyInjection 11.x
-- Microsoft.Extensions.Options.ConfigurationExtensions 11.x
-- Aspire.Hosting.AppHost 13.6.5 or later
-- MessagePack 3.1.x
-- Ulid 1.4.x
+
+## Dependencies
+
+| Package | Why | In 12.0 (.NET 12) |
+| --- | --- | --- |
+| `Microsoft.Extensions.Configuration.Json` 11.x | `AddAppSettings` JSON sources | Stays |
+| `Microsoft.Extensions.Configuration.EnvironmentVariables` 11.x | `AddAppSettings` places its files before environment variables | Stays |
+| `Microsoft.Extensions.Configuration.CommandLine` 11.x | `AddAppSettings` places its files before command-line arguments | Stays |
+| `Microsoft.Extensions.DependencyInjection` 11.x | Service registration helpers | Stays |
+| `Microsoft.Extensions.Options.ConfigurationExtensions` 11.x | `DatabaseOptions` binding | Stays |
+| `Aspire.Hosting.AppHost` | The obsolete `AddAppSettings(IDistributedApplicationBuilder)` overload only | **Removed** |
+| `MessagePack` 3.1.x | Security pin for the vulnerable copy Aspire brings in | **Removed** with Aspire |
+
+CoreDesign 12.0 removes the last two, so a project referencing CoreDesign.Shared restores 11 packages instead of 64. If your project uses Aspire types, reference `Aspire.Hosting.AppHost` directly; AppHost projects already do.
+
+**Removed in 11.1:** `Microsoft.EntityFrameworkCore` and `Ulid`. CoreDesign.Shared never used them, and no CoreDesign.Shared API exposes them. If your project uses EF Core or Ulid without referencing them, it was getting them through this package; add `Microsoft.EntityFrameworkCore` (10.x) or `Ulid` to your project. Projects that use CoreDesign.Data already get both from it.
 
 `Microsoft.Extensions.Configuration.Abstractions` and `Microsoft.Extensions.Options` are part of .NET 11 and need no package reference.
 
@@ -36,7 +45,8 @@ A record that holds the database connection settings read from configuration:
 | --- | --- | --- |
 | `AddDatabaseConfiguration` | `IHostApplicationBuilder` | Binds the `DatabaseOptions` section from `appsettings.json` into the options system |
 | `AddAppSettings` | `IHostApplicationBuilder` | Loads `appsettings.json` and `appsettings.{name}.json` from the app's output folder; the name is chosen as described under Setup |
-| `AddAppSettings` | `IDistributedApplicationBuilder` | Same as above, for use in Aspire AppHost projects |
+| `AddAppSettings(environment, services)` | `IConfigurationManager` | Same as above, for any host. Use it in Aspire AppHost projects: `builder.Configuration.AddAppSettings(builder.Environment, builder.Services)` (11.1 and later) |
+| `AddAppSettings` | `IDistributedApplicationBuilder` | **Obsolete** from 11.1; removed in 12.0. Use the `IConfigurationManager` overload above |
 
 **Result records**
 
